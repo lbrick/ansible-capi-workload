@@ -1,0 +1,13 @@
+---
+# Placeholder inputs for tests/test_render.yml. These stand in for values the
+# role derives from clouds.yaml and the operator's inventory at run time.
+render_dir: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/capi-render-test"
+cluster_rdc_project: render-test
+cluster_name: render-test-cluster
+openstack_ssh_key: render-test-key
+capi_management_cluster: render-test-mgmt
+enable_oidc_auth: false
+base64_ca_cert:
+  stdout: Y2E=
+base64_cloud_yaml:
+  stdout: Y2xvdWRz
