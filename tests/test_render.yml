@@ -57,3 +57,27 @@
   tasks:
     - name: Render and check
       ansible.builtin.include_tasks: test_render_scenario.yml
+
+- name: Render the autoscaler RBAC for two clusters on one management cluster
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+    - test_render_vars.yml
+  tasks:
+    - name: Render and check the first cluster
+      ansible.builtin.include_tasks: test_render_autoscaler.yml
+      vars:
+        autoscaler_test_cluster: render-test-cluster-a
+
+    - name: Render and check the second cluster
+      ansible.builtin.include_tasks: test_render_autoscaler.yml
+      vars:
+        autoscaler_test_cluster: render-test-cluster-b
+
+    - name: Assert no cluster-scoped object is shared between the clusters
+      ansible.builtin.assert:
+        that:
+          - autoscaler_cluster_scoped_names | length == autoscaler_cluster_scoped_names | unique | length
+        fail_msg: "shared cluster-scoped autoscaler objects: {{ autoscaler_cluster_scoped_names }}"

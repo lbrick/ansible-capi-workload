@@ -66,6 +66,11 @@ ca_cert_file: "{{ ca_cert_dir }}/zero_ca.crt"
 autoscaler_ns: "kube-system"
 autoscaler_image: "registry.k8s.io/autoscaling/cluster-autoscaler:v1.32.2"
 autoscaler_overprovision: false
+# Name of the autoscaler's ClusterRole; its binding is this plus "-binding".
+# Per cluster, because several workload clusters share a management cluster.
+# Releases up to v0.4.11 used the shared names cluster-autoscaler-management and
+# cluster-autoscaler-workload; the role does not delete those.
+autoscaler_rbac_name: "autoscaler-{{ cluster_name }}"
 
 cloud_provider_openstack_version: v1.33.0
 
