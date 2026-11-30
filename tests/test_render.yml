@@ -21,7 +21,11 @@
         worker_osmt: render-test-cluster-md-0
         worker_kct: render-test-cluster-md-0
         cp_pre: []
+        worker_pre: []
         worker_args: {}
+        md_annotations:
+          cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size: "3"
+          cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size: "2"
   tasks:
     - name: Render and check
       ansible.builtin.include_tasks: test_render_scenario.yml
@@ -42,9 +46,14 @@
         worker_osmt: render-test-cluster-md-0-v1-36-3
         worker_kct: render-test-cluster-md-0-v1-36-3
         cp_pre:
+          - "bash -c 'printf \"network:\\n  version: 2\\n\" > /etc/netplan/60-x.yaml'"
           - netplan apply
+        worker_pre:
+          - 'echo "key: value"'
+          - "if true; then\n  echo multi-line\nfi\n"
         worker_args:
           node-labels: example.org/worker=true
+        md_annotations: {}
   tasks:
     - name: Render and check
       ansible.builtin.include_tasks: test_render_scenario.yml

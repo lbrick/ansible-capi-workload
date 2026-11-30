@@ -4,7 +4,20 @@
 control_plane_machine_template_name: render-test-cluster-control-plane-v1-36-3
 worker_machine_template_name: render-test-cluster-md-0-v1-36-3
 worker_bootstrap_template_name: render-test-cluster-md-0-v1-36-3
+# Commands that are not valid as unquoted YAML scalars: one holds ": ", one
+# spans lines. The template must quote both.
 control_plane_preKubeadmCommands:
+  - "bash -c 'printf \"network:\\n  version: 2\\n\" > /etc/netplan/60-x.yaml'"
   - netplan apply
+preKubeadmCommands:
+  - 'echo "key: value"'
+  - |
+    if true; then
+      echo multi-line
+    fi
+# No autoscaler: the role installs one only when max exceeds the count, so the
+# MachineDeployment carries no autoscaler annotations either.
+cluster_worker_count: 2
+cluster_max_worker_count: 2
 worker_kubelet_extra_args:
   node-labels: example.org/worker=true

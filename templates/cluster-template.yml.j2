@@ -27,19 +27,21 @@ spec:
             cloud-provider: external
             provider-id: openstack:///'{{ '{{' }} instance_id {{ '}}' }}'
 {% for arg_name, arg_value in worker_kubelet_extra_args | dictsort %}
-            {{ arg_name }}: {{ arg_value }}
+            {{ arg_name }}: {{ arg_value | string | to_json }}
 {% endfor %}
           name: '{{ '{{' }} local_hostname {{ '}}' }}'
+{# Commands are emitted as JSON strings, which YAML reads verbatim, so a
+   command may hold ": ", " #" or line breaks. #}
 {% if preKubeadmCommands | length > 0 %}
       preKubeadmCommands:
 {% for preKubeadmCommand in preKubeadmCommands %}
-        - {{ preKubeadmCommand }}
+        - {{ preKubeadmCommand | to_json }}
 {% endfor %}
 {% endif %}
 {% if postKubeadmCommands | length > 0 %}
       postKubeadmCommands:
 {% for postKubeadmCommand in postKubeadmCommands %}
-        - {{ postKubeadmCommand }}
+        - {{ postKubeadmCommand | to_json }}
 {% endfor %}
 {% endif %}
 ---
@@ -68,9 +70,12 @@ kind: MachineDeployment
 metadata:
   name: {{ cluster_name }}-md-0
   namespace: {{ cluster_namespace }}
+{# The same condition tasks/main.yml uses to install the autoscaler. #}
+{% if cluster_worker_count < cluster_max_worker_count %}
   annotations:
     cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size: "{{ cluster_max_worker_count }}"
     cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size: "{{ cluster_worker_count }}"
+{% endif %}
 spec:
   clusterName: {{ cluster_name }}
   replicas: {{ cluster_worker_count }}
@@ -138,7 +143,7 @@ spec:
 {% if control_plane_preKubeadmCommands | length > 0 %}
     preKubeadmCommands:
 {% for preKubeadmCommand in control_plane_preKubeadmCommands %}
-      - {{ preKubeadmCommand }}
+      - {{ preKubeadmCommand | to_json }}
 {% endfor %}
 {% endif %}
   machineTemplate:

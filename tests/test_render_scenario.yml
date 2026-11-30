@@ -33,6 +33,8 @@
       - md.spec.template.spec.bootstrap.configRef.name == scenario.expect.worker_kct
       - kct.metadata.name == scenario.expect.worker_kct
       - (kcp.spec.kubeadmConfigSpec.preKubeadmCommands | default([])) == scenario.expect.cp_pre
+      - (kct.spec.template.spec.preKubeadmCommands | default([])) == scenario.expect.worker_pre
+      - (md.metadata.annotations | default({}, true)) == scenario.expect.md_annotations
       - (kct.spec.template.spec.joinConfiguration.nodeRegistration.kubeletExtraArgs | dict2items
          | rejectattr('key', 'in', ['cloud-provider', 'provider-id']) | items2dict) == scenario.expect.worker_args
     fail_msg: "{{ scenario.name }}: rendered names or references do not match"
