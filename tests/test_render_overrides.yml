@@ -1,0 +1,10 @@
+---
+# Overrides for the second play of tests/test_render.yml. Listed after
+# ../defaults/main.yml in vars_files, because vars_files outranks play vars.
+control_plane_machine_template_name: render-test-cluster-control-plane-v1-36-3
+worker_machine_template_name: render-test-cluster-md-0-v1-36-3
+worker_bootstrap_template_name: render-test-cluster-md-0-v1-36-3
+control_plane_preKubeadmCommands:
+  - netplan apply
+worker_kubelet_extra_args:
+  node-labels: example.org/worker=true

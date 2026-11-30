@@ -12,7 +12,7 @@ metadata:
 apiVersion: bootstrap.cluster.x-k8s.io/v1beta1
 kind: KubeadmConfigTemplate
 metadata:
-  name: {{ cluster_name }}-md-0
+  name: {{ worker_bootstrap_template_name }}
   namespace: {{ cluster_namespace }}
 spec:
   template:
@@ -26,6 +26,9 @@ spec:
           kubeletExtraArgs:
             cloud-provider: external
             provider-id: openstack:///'{{ '{{' }} instance_id {{ '}}' }}'
+{% for arg_name, arg_value in worker_kubelet_extra_args | dictsort %}
+            {{ arg_name }}: {{ arg_value }}
+{% endfor %}
           name: '{{ '{{' }} local_hostname {{ '}}' }}'
 {% if preKubeadmCommands | length > 0 %}
       preKubeadmCommands:
@@ -79,13 +82,13 @@ spec:
         configRef:
           apiVersion: bootstrap.cluster.x-k8s.io/v1beta1
           kind: KubeadmConfigTemplate
-          name: {{ cluster_name }}-md-0
+          name: {{ worker_bootstrap_template_name }}
       clusterName: {{ cluster_name }}
       failureDomain: nova
       infrastructureRef:
         apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
         kind: OpenStackMachineTemplate
-        name: {{ cluster_name }}-md-0
+        name: {{ worker_machine_template_name }}
       version: {{ kubernetes_version }}
 ---
 apiVersion: controlplane.cluster.x-k8s.io/v1beta1
@@ -132,11 +135,17 @@ spec:
           cloud-provider: external
           provider-id: openstack:///'{{ '{{' }} instance_id {{ '}}' }}'
         name: '{{ '{{' }} local_hostname {{ '}}' }}'
+{% if control_plane_preKubeadmCommands | length > 0 %}
+    preKubeadmCommands:
+{% for preKubeadmCommand in control_plane_preKubeadmCommands %}
+      - {{ preKubeadmCommand }}
+{% endfor %}
+{% endif %}
   machineTemplate:
     infrastructureRef:
       apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
       kind: OpenStackMachineTemplate
-      name: {{ cluster_name }}-control-plane
+      name: {{ control_plane_machine_template_name }}
   replicas: {{ cluster_control_plane_count }}
   version: {{ kubernetes_version }}
 ---
@@ -164,7 +173,7 @@ spec:
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
 kind: OpenStackMachineTemplate
 metadata:
-  name: {{ cluster_name }}-control-plane
+  name: {{ control_plane_machine_template_name }}
   namespace: {{ cluster_namespace }}
 spec:
   template:
@@ -206,7 +215,7 @@ spec:
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
 kind: OpenStackMachineTemplate
 metadata:
-  name: {{ cluster_name }}-md-0
+  name: {{ worker_machine_template_name }}
   namespace: {{ cluster_namespace }}
 spec:
   template:

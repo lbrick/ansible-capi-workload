@@ -1,0 +1,38 @@
+---
+- name: Create the render directory
+  ansible.builtin.file:
+    path: "{{ render_dir }}"
+    state: directory
+    mode: '0700'
+
+- name: Render the template for {{ scenario.name }}
+  ansible.builtin.template:
+    src: ../templates/cluster-template.yml.j2
+    dest: "{{ render_dir }}/{{ scenario.name }}.yml"
+    mode: '0600'
+
+- name: Parse the rendered objects for {{ scenario.name }}
+  ansible.builtin.set_fact:
+    rendered: "{{ lookup('ansible.builtin.file', render_dir ~ '/' ~ scenario.name ~ '.yml') | ansible.builtin.from_yaml_all | list }}"
+
+- name: Index the rendered objects by kind for {{ scenario.name }}
+  ansible.builtin.set_fact:
+    kcp: "{{ rendered | selectattr('kind', 'equalto', 'KubeadmControlPlane') | first }}"
+    md: "{{ rendered | selectattr('kind', 'equalto', 'MachineDeployment') | first }}"
+    kct: "{{ rendered | selectattr('kind', 'equalto', 'KubeadmConfigTemplate') | first }}"
+    osmt_names: "{{ rendered | selectattr('kind', 'equalto', 'OpenStackMachineTemplate') | map(attribute='metadata.name') | list }}"
+
+- name: Assert names and references for {{ scenario.name }}
+  ansible.builtin.assert:
+    that:
+      - scenario.expect.control_plane_osmt in osmt_names
+      - scenario.expect.worker_osmt in osmt_names
+      - osmt_names | length == 2
+      - kcp.spec.machineTemplate.infrastructureRef.name == scenario.expect.control_plane_osmt
+      - md.spec.template.spec.infrastructureRef.name == scenario.expect.worker_osmt
+      - md.spec.template.spec.bootstrap.configRef.name == scenario.expect.worker_kct
+      - kct.metadata.name == scenario.expect.worker_kct
+      - (kcp.spec.kubeadmConfigSpec.preKubeadmCommands | default([])) == scenario.expect.cp_pre
+      - (kct.spec.template.spec.joinConfiguration.nodeRegistration.kubeletExtraArgs | dict2items
+         | rejectattr('key', 'in', ['cloud-provider', 'provider-id']) | items2dict) == scenario.expect.worker_args
+    fail_msg: "{{ scenario.name }}: rendered names or references do not match"

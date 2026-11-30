@@ -1,0 +1,50 @@
+---
+# Renders templates/cluster-template.yml.j2 offline and asserts the object
+# names and references. Needs no OpenStack project and no management cluster:
+#
+#   ansible-playbook tests/test_render.yml
+#
+# Inputs go in vars_files listed after ../defaults/main.yml: vars_files
+# outranks play vars, so a play var could not override a role default here.
+- name: Render with the default template names
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+    - test_render_vars.yml
+  vars:
+    scenario:
+      name: defaults
+      expect:
+        control_plane_osmt: render-test-cluster-control-plane
+        worker_osmt: render-test-cluster-md-0
+        worker_kct: render-test-cluster-md-0
+        cp_pre: []
+        worker_args: {}
+  tasks:
+    - name: Render and check
+      ansible.builtin.include_tasks: test_render_scenario.yml
+
+- name: Render with overridden template names, CP commands and kubelet args
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+    - test_render_vars.yml
+    - test_render_overrides.yml
+  vars:
+    scenario:
+      name: overrides
+      expect:
+        control_plane_osmt: render-test-cluster-control-plane-v1-36-3
+        worker_osmt: render-test-cluster-md-0-v1-36-3
+        worker_kct: render-test-cluster-md-0-v1-36-3
+        cp_pre:
+          - netplan apply
+        worker_args:
+          node-labels: example.org/worker=true
+  tasks:
+    - name: Render and check
+      ansible.builtin.include_tasks: test_render_scenario.yml

@@ -21,6 +21,18 @@ cluster_max_worker_count: 3
 worker_flavour: balanced1.2cpu4ram
 worker_volume_size: 0
 
+# OpenStackMachineTemplate and KubeadmConfigTemplate specs are immutable, so a
+# live cluster gets a new template name on every image or bootstrap change.
+# Set these to the names the cluster's KubeadmControlPlane and MachineDeployment
+# currently reference, so the role renders the cluster as it runs.
+control_plane_machine_template_name: "{{ cluster_name }}-control-plane"
+worker_machine_template_name: "{{ cluster_name }}-md-0"
+worker_bootstrap_template_name: "{{ cluster_name }}-md-0"
+
+# Extra kubelet flags for workers, rendered under joinConfiguration
+# kubeletExtraArgs, e.g. {"node-labels": "example.org/role=worker"}.
+worker_kubelet_extra_args: {}
+
 cluster_node_cidr: 10.10.0.0/24
 cluster_pod_cidr: 192.168.0.0/16
 
@@ -117,5 +129,9 @@ kube_oidc_groups_prefix: ""
 kube_oidc_ca_file: "{{ ca_cert_file }}"
 
 preKubeadmCommands: []
+
+# preKubeadmCommands for control-plane nodes (KubeadmControlPlane).
+# preKubeadmCommands above applies to workers only.
+control_plane_preKubeadmCommands: []
 
 postKubeadmCommands: []
