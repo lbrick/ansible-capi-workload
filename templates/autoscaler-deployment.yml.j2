@@ -47,103 +47,50 @@ spec:
       - effect: NoSchedule
         key: node-role.kubernetes.io/control-plane
 ---
-kind: ClusterRoleBinding
-apiVersion: rbac.authorization.k8s.io/v1
-metadata:
-  name: cluster-autoscaler-workload
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: cluster-autoscaler-workload
-subjects:
-- kind: ServiceAccount
-  name: cluster-autoscaler
-  namespace: {{ autoscaler_ns }}
----
-kind: ClusterRoleBinding
-apiVersion: rbac.authorization.k8s.io/v1
-metadata:
-  name: cluster-autoscaler-management
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: cluster-autoscaler-management
-subjects:
-- kind: ServiceAccount
-  name: cluster-autoscaler
-  namespace: {{ autoscaler_ns }}
----
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: cluster-autoscaler
   namespace: {{ autoscaler_ns }}
 ---
+# Cluster-scoped objects carry the cluster's name: a management cluster hosts
+# several workload clusters, and a shared name lets each cluster's run rebind
+# another cluster's autoscaler. The autoscaler reaches its workload cluster
+# through the mounted kubeconfig, so on the management cluster it needs only
+# the Cluster API objects below.
 kind: ClusterRole
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
-  name: cluster-autoscaler-workload
+  name: {{ autoscaler_rbac_name }}
 rules:
   - apiGroups:
-    - ""
+    - cluster.x-k8s.io
     resources:
-    - namespaces
-    - persistentvolumeclaims
-    - persistentvolumes
-    - pods
-    - replicationcontrollers
-    - services
+    - machines
+    - machines/status
+    - machinesets
+    - machinesets/status
+    - machinepools
+    - machinepools/status
+    - machinedeployments
+    - machinedeployments/status
+    - machinedeployments/scale
+    - clusters
+    - clusters/status
+    - machinehealthchecks
+    - machinehealthchecks/status
     verbs:
     - get
     - list
     - watch
-  - apiGroups:
-    - ""
-    resources:
-    - nodes
-    verbs:
-    - get
-    - list
     - update
-    - watch
+    - patch
   - apiGroups:
-    - ""
+    - infrastructure.cluster.x-k8s.io
     resources:
-    - pods/eviction
-    verbs:
-    - create
-  - apiGroups:
-    - policy
-    resources:
-    - poddisruptionbudgets
-    verbs:
-    - list
-    - watch
-  - apiGroups:
-    - storage.k8s.io
-    resources:
-    - csinodes
-    - storageclasses
-    - csidrivers
-    - csistoragecapacities
+    - openstackmachinetemplates
     verbs:
     - get
-    - list
-    - watch
-  - apiGroups:
-    - batch
-    resources:
-    - jobs
-    verbs:
-    - list
-    - watch
-  - apiGroups:
-    - apps
-    resources:
-    - daemonsets
-    - replicasets
-    - statefulsets
-    verbs:
     - list
     - watch
   - apiGroups:
@@ -153,39 +100,16 @@ rules:
     verbs:
     - create
     - patch
-  - apiGroups:
-    - ""
-    resources:
-    - configmaps
-    verbs:
-    - create
-    - delete
-    - get
-    - update
-  - apiGroups:
-    - coordination.k8s.io
-    resources:
-    - leases
-    verbs:
-    - create
-    - get
-    - update
 ---
-kind: ClusterRole
+kind: ClusterRoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
-  name: cluster-autoscaler-management
-rules:
-  - apiGroups:
-    - cluster.x-k8s.io
-    resources:
-    - machinedeployments
-    - machinedeployments/scale
-    - machines
-    - machinesets
-    - machinepools
-    verbs:
-    - get
-    - list
-    - update
-    - watch
+  name: {{ autoscaler_rbac_name }}-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ autoscaler_rbac_name }}
+subjects:
+- kind: ServiceAccount
+  name: cluster-autoscaler
+  namespace: {{ autoscaler_ns }}

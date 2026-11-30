@@ -1,0 +1,43 @@
+---
+- name: Render the autoscaler manifests for {{ autoscaler_test_cluster }}
+  ansible.builtin.template:
+    src: ../templates/autoscaler-deployment.yml.j2
+    dest: "{{ render_dir }}/autoscaler-{{ autoscaler_test_cluster }}.yml"
+    mode: '0600'
+  vars:
+    cluster_name: "{{ autoscaler_test_cluster }}"
+    cluster_uid: 00000000-0000-0000-0000-000000000000
+
+- name: Collect the cluster-scoped objects for {{ autoscaler_test_cluster }}
+  ansible.builtin.set_fact:
+    autoscaler_docs: "{{ lookup('ansible.builtin.file', render_dir ~ '/autoscaler-' ~ autoscaler_test_cluster ~ '.yml') | ansible.builtin.from_yaml_all | select | list }}"
+
+- name: Record the ClusterRole and ClusterRoleBinding for {{ autoscaler_test_cluster }}
+  ansible.builtin.set_fact:
+    autoscaler_cr: "{{ autoscaler_docs | selectattr('kind', 'equalto', 'ClusterRole') | list }}"
+    autoscaler_crb: "{{ autoscaler_docs | selectattr('kind', 'equalto', 'ClusterRoleBinding') | list }}"
+    autoscaler_cluster_scoped_names: >-
+      {{ autoscaler_cluster_scoped_names | default([])
+         + (autoscaler_docs | selectattr('kind', 'in', ['ClusterRole', 'ClusterRoleBinding'])
+            | map(attribute='metadata.name') | list) }}
+
+- name: Assert the RBAC belongs to {{ autoscaler_test_cluster }} alone
+  ansible.builtin.assert:
+    that:
+      - autoscaler_cr | length == 1
+      - autoscaler_crb | length == 1
+      - autoscaler_test_cluster in autoscaler_cr[0].metadata.name
+      - autoscaler_test_cluster in autoscaler_crb[0].metadata.name
+      - autoscaler_crb[0].roleRef.name == autoscaler_cr[0].metadata.name
+      - autoscaler_crb[0].subjects[0].name == 'cluster-autoscaler'
+      - autoscaler_crb[0].subjects[0].namespace == autoscaler_ns
+      # What the clusterapi provider needs on the management cluster.
+      - >-
+        autoscaler_cr[0].rules | selectattr('apiGroups', 'contains', 'cluster.x-k8s.io')
+        | map(attribute='resources') | flatten
+        | intersect(['machinedeployments', 'machinedeployments/scale', 'machines', 'machinesets'])
+        | length == 4
+      - >-
+        autoscaler_cr[0].rules | selectattr('apiGroups', 'contains', 'infrastructure.cluster.x-k8s.io')
+        | map(attribute='resources') | flatten | select('equalto', 'openstackmachinetemplates') | list | length == 1
+    fail_msg: "{{ autoscaler_test_cluster }}: autoscaler RBAC is shared or incomplete"
